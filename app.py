@@ -25,7 +25,7 @@ CODON_TABLE = {
     "GAT": "D", "GAC": "D", "GAA": "E", "GAG": "E",
     "GGT": "G", "GGC": "G", "GGA": "G", "GGG": "G"
 }
-VALID_BASES = set("ATGCN")
+VALID_BASES = set("ATGC")
 STOP_CODONS = {"TAA", "TAG", "TGA"}
 
 # ==============================
@@ -66,7 +66,7 @@ def invalid_symbols(sequence):
 
 def nucleotide_count(sequence):
     counts = Counter(sequence)
-    return {base: counts[base] for base in "ATGCN"}
+    return {base: counts[base] for base in "ATGC"}
 
 def gc_content(sequence):
     if not sequence:
@@ -81,7 +81,7 @@ def at_content(sequence):
     return ((counts["A"] + counts["T"]) / len(sequence)) * 100
 
 def complement(sequence):
-    return sequence.translate(str.maketrans("ATGCN", "TACGN"))
+    return sequence.translate(str.maketrans("ATGC", "TACG"))
 
 def reverse_complement(sequence):
     return complement(sequence)[::-1]
@@ -93,7 +93,7 @@ def translate(sequence):
     protein = ""
     for i in range(0, len(sequence) - 2, 3):
         codon = sequence[i:i + 3]
-        if "N" in codon or not set(codon).issubset(VALID_BASES):
+        if not set(codon).issubset(VALID_BASES):
             amino_acid = "X"
         else:
             amino_acid = CODON_TABLE.get(codon, "X")
@@ -133,7 +133,7 @@ def make_graphs(records):
         lengths.append(len(sequence))
         totals.update(nucleotide_count(sequence))
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
-    axes[0, 0].bar(list("ATGCN"), [totals[x] for x in "ATGCN"])
+    axes[0, 0].bar(list("ATGC"), [totals[x] for x in "ATGC"])
     axes[0, 0].set_title("Nucleotide Composition")
     axes[0, 0].set_ylabel("Count")
     axes[0, 0].set_xlabel("Nucleotide")
@@ -168,7 +168,7 @@ def build_txt_report(records, filename, motif_results):
                   f"Valid: {validate(sequence)}",
                   f"Invalid symbols: {invalid_symbols(sequence)}",
                   f"Length: {len(sequence)} bp", "", "NUCLEOTIDE COMPOSITION"]
-        lines += [f"{base}: {counts[base]}" for base in "ATGCN"]
+        lines += [f"{base}: {counts[base]}" for base in "ATGC"]
         lines += [f"GC Content: {gc_content(sequence):.2f}%",
                   f"AT Content: {at_content(sequence):.2f}%",
                   "", "RNA Sequence:", transcribe(sequence),
@@ -190,7 +190,7 @@ def build_csv_report(records, motif_results):
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["Identifier", "Description", "Full Header", "Sequence",
-        "Valid", "Invalid Symbols", "Length", "A", "T", "G", "C", "N",
+        "Valid", "Invalid Symbols", "Length", "A", "T", "G", "C",
         "GC%", "AT%", "RNA", "Protein", "Complement", "Reverse Complement",
         "Start Codon Positions", "Stop Codons", "Motif Search Results"])
     for index, (header, sequence) in enumerate(records):
@@ -202,7 +202,7 @@ def build_csv_report(records, motif_results):
         ) or "No motif search performed"
         writer.writerow([identifier, description, header, sequence, validate(sequence),
             str(invalid_symbols(sequence)), len(sequence), counts["A"], counts["T"],
-            counts["G"], counts["C"], counts["N"], round(gc_content(sequence), 2),
+            counts["G"], counts["C"], round(gc_content(sequence), 2),
             round(at_content(sequence), 2), transcribe(sequence), translate(sequence),
             complement(sequence), reverse_complement(sequence), str(starts),
             str(stops), motif_text])
@@ -236,7 +236,7 @@ motif_results = st.session_state.setdefault("motif_results", {})
 
 if not records:
     st.info("Upload a FASTA file to begin sequence analysis.")
-    st.markdown("**Accepted nucleotide symbols:** A, T, G, C and N")
+    st.markdown("**Accepted nucleotide symbols:** A, T, G and C only")
     st.stop()
 
 valid_count = sum(validate(seq) for _, seq in records)
@@ -278,7 +278,7 @@ with tab_analysis:
     if not validate(sequence):
         st.warning(f"Invalid symbols found: {invalid_symbols(sequence)}")
     st.markdown("#### Nucleotide Composition")
-    st.dataframe([{"Nucleotide": base, "Count": counts[base]} for base in "ATGCN"],
+    st.dataframe([{"Nucleotide": base, "Count": counts[base]} for base in "ATGC"],
                  hide_index=True, use_container_width=True)
     st.markdown("#### Codon Analysis")
     st.write("Start codon (ATG) positions:", starts)
@@ -321,13 +321,13 @@ with tab_tools:
         st.write("Stop codons (codon, position):", stops)
 
     st.markdown("#### User-defined Motif Search")
-    motif_input = st.text_input("Enter DNA motif (A, T, G, C or N)", key="motif_input")
+    motif_input = st.text_input("Enter DNA motif (A, T, G or C)", key="motif_input")
     if st.button("Search Motif", key="search_motif"):
         motif = motif_input.strip().upper()
         if not motif:
             st.warning("Please enter a motif.")
         elif not set(motif).issubset(VALID_BASES):
-            st.error("Use only A, T, G, C or N.")
+            st.error("Use only A, T, G or C.")
         else:
             positions = motif_search(tool_sequence, motif)
             motif_results.setdefault(tool_index, {})[motif] = positions
